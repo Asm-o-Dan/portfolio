@@ -17,13 +17,13 @@
 
 ## ✨ Ключевые разделы
 
-- **О себе:** Гражданство РФ, готовность к удалённой работе, стек (.NET 8/9, ASP.NET Core, EF Core, PostgreSQL, Quartz.NET).
+- **О себе:** Гражданство РФ, готовность к удалённой работе, стек (.NET 8, ASP.NET Core, EF Core, PostgreSQL, MediatR, Kafka, OpenTelemetry).
 - **Витрина проектов:**
-  - **[DrugsEngine](https://github.com/Asm-o-Dan/DrugsEngine)** — REST API с чистой слоистой архитектурой (Clean Architecture), CQRS, PostgreSQL, фоновым сбором на Quartz.NET и векторным семантическим поиском Qdrant.
+  - **[DrugsEngine](https://github.com/Asm-o-Dan/DrugsEngine)** — каталог лекарств и цен в аптеках: фоновый сбор цен с сайтов двух аптечных сетей (BackgroundService), сведение одного товара из разных сетей в одну карточку, поиск с опечатками (pg_trgm), outbox в Kafka и поиск аналогов в Qdrant. Clean Architecture, CQRS, 134 теста.
   - **[Asia Capitals Quiz](https://github.com/Asm-o-Dan/Final_Work)** — интерактивная викторина и справочник 47 стран Азии на Vue.js 2 (SPA, Vue Router, SCSS).
   - **[ITSkills English Hub](https://github.com/Asm-o-Dan/itskills-english-hub)** — веб-сервис с интерактивными карточками терминов для студентов.
-  - **[Lirix](https://github.com/Asm-o-Dan/lirix)** — сервис синхронизации текста и аккордов для Android.
-- **Интерактивный инспектор архитектуры:** послойный разбор (Domain / Application / Infrastructure) платформы DrugsEngine с контрактами, правилами изоляции и примерами C# кода.
+  - **[Lirix](https://github.com/Asm-o-Dan/lirix)** — open-source Android-приложение: синхронный текст и аккорды для трека из любого плеера (Kotlin, Jetpack Compose, Room), 24 релиза.
+- **Интерактивный инспектор архитектуры:** послойный разбор DrugsEngine (Domain / Application / Infrastructure / Kafka / Python-поиск / Docker) с фрагментами кода, закреплёнными за конкретным коммитом `main`.
 - **Технологический стек:** структурированная матрица компетенций по языкам, базам данных, архитектурным паттернам и инструментам.
 - **Опыт и образование:** коммерческая практика в DEX Technology (C# .NET, GitFlow, Code Review), преподавание в ITSkills Academy и профильное образование в ПГУ им. Т.Г. Шевченко (Программная инженерия, 3 курс).
 - **Прямые контакты:** Telegram, Email, GitHub и ссылка на скачивание резюме в PDF.
