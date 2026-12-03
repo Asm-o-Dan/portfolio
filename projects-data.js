@@ -401,27 +401,27 @@ const skillsData = [
 // =========================================================================
 const timelineData = [
   {
-    period: "2024",
-    role: "Стажёр C# .NET Backend Developer",
+    period: "сент. 2023 — дек. 2024",
+    role: "Практикум и стажировка C# .NET",
     company: "DEX Technology",
     type: "Стажировка",
     highlights: [
-      "Командная разработка серверных модулей на C# по Scrum.",
-      "GitLab и GitFlow, модульные тесты, регулярное код-ревью."
+      "Практикум (сент. 2023 — июнь 2024): учебный Telegram-бот на ASP.NET Core, EF Core, PostgreSQL и Quartz.NET.",
+      "Стажировка (сент. — дек. 2024): первая версия DrugsEngine — CQRS (MediatR), FluentValidation, EF Core, тесты xUnit."
     ]
   },
   {
-    period: "2023 — сейчас",
+    period: "апр. 2025 — сейчас",
     role: "Преподаватель программирования и робототехники",
     company: "ITSkills Academy",
     type: "Работа",
     highlights: [
-      "Учу школьников и студентов алгоритмам, ООП и логике приложений.",
+      "Веду курсы программирования для детей 5–16 лет: Python, Scratch, веб-разработка, LEGO-робототехника.",
       "Сделал ITSkills English Hub для изучения IT-лексики на занятиях."
     ]
   },
   {
-    period: "2023 — 2027",
+    period: "2024 — 2028",
     role: "«Программная инженерия», бакалавриат, 3 курс",
     company: "ПГУ им. Т.Г. Шевченко",
     type: "Образование",
