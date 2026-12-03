@@ -22,7 +22,7 @@
   - **[DrugsEngine](https://github.com/Asm-o-Dan/DrugsEngine)** — каталог лекарств и цен в аптеках: фоновый сбор цен с сайтов двух аптечных сетей (BackgroundService), сведение одного товара из разных сетей в одну карточку, поиск с опечатками (pg_trgm), outbox в Kafka и поиск аналогов в Qdrant. Clean Architecture, CQRS, 134 теста.
   - **[Asia Capitals Quiz](https://github.com/Asm-o-Dan/Final_Work)** — интерактивная викторина и справочник 47 стран Азии на Vue.js 2 (SPA, Vue Router, SCSS).
   - **[ITSkills English Hub](https://github.com/Asm-o-Dan/itskills-english-hub)** — веб-сервис с интерактивными карточками терминов для студентов.
-  - **[Lirix](https://github.com/Asm-o-Dan/lirix)** — open-source Android-приложение: синхронный текст и аккорды для трека из любого плеера (Kotlin, Jetpack Compose, Room), 24 релиза.
+  - **[Lirix](https://github.com/Asm-o-Dan/lirix)** — open-source Android-приложение: синхронный текст и аккорды для трека из любого плеера (Kotlin, Jetpack Compose, Room), 13 версий.
 - **Интерактивный инспектор архитектуры:** послойный разбор DrugsEngine (Domain / Application / Infrastructure / Kafka / Python-поиск / Docker) с фрагментами кода, закреплёнными за конкретным коммитом `main`.
 - **Технологический стек:** структурированная матрица компетенций по языкам, базам данных, архитектурным паттернам и инструментам.
 - **Опыт и образование:** коммерческая практика в DEX Technology (C# .NET, GitFlow, Code Review), преподавание в ITSkills Academy и профильное образование в ПГУ им. Т.Г. Шевченко (Программная инженерия, 3 курс).

@@ -362,7 +362,7 @@ const projectsData = [
     description:
       "Open-source приложение: синхронный текст и аккорды с автопрокруткой для трека из любого плеера. " +
       "Перехватывает медиа-события через NotificationListenerService, хранит данные в Room и показывает оверлей " +
-      "поверх других окон. 24 релиза, CI, подписанный каталог правил разбора сайтов (ECDSA).",
+      "поверх других окон. 13 версий, CI, подписанный каталог правил разбора сайтов (ECDSA).",
     stack: ["Kotlin", "Jetpack Compose", "Room", "Coroutines"],
     githubUrl: "https://github.com/Asm-o-Dan/lirix"
   },
