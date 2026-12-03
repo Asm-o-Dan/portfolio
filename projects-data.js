@@ -7,8 +7,9 @@
  */
 
 const REPO = "https://github.com/Asm-o-Dan/DrugsEngine";
-const REPO_BRANCH = "feature/junior-to-middle-refactoring";
-const REPO_BLOB = `${REPO}/blob/${REPO_BRANCH}`;
+// Код ниже процитирован из этого коммита main — ссылки не сломаются при следующих изменениях.
+const REPO_COMMIT = "f52023b1c804204f0804bfcbb71e1a5604f41d73";
+const REPO_BLOB = `${REPO}/blob/${REPO_COMMIT}`;
 const PY_REPO = "https://github.com/Asm-o-Dan/DrugsEnginePythonService";
 const PY_BLOB = `${PY_REPO}/blob/main`;
 
@@ -52,28 +53,29 @@ const engineerProfile = {
 // =========================================================================
 const drugsEngineLab = {
   title: "DrugsEngine",
-  tagline: "Агрегатор цен и наличия лекарств в аптеках с семантическим поиском аналогов",
+  tagline: "Каталог лекарств и цен в аптеках: поиск с опечатками, один товар из разных сетей — одна карточка",
   problem:
-    "Парсеры собирают каталоги аптечных сетей, .NET-сервис нормализует их в PostgreSQL и публикует " +
-    "препараты в Kafka. Python-сервис строит эмбеддинги (LaBSE) и кладёт их в Qdrant, чтобы искать " +
-    "аналоги по смыслу описания, а не по точному совпадению названия.",
+    "Фоновые парсеры раз в несколько часов собирают цены с сайтов аптечных сетей «Доктор» и «Столетник». " +
+    ".NET-сервис сводит один и тот же товар из разных сетей в одну карточку, хранит цены в PostgreSQL " +
+    "и через outbox публикует препараты в Kafka. Python-сервис строит эмбеддинги и кладёт их в Qdrant, " +
+    "чтобы искать аналоги по смыслу, а не по точному совпадению названия.",
   repos: [
-    { label: "DrugsEngine (.NET)", url: REPO, note: `код ниже — ветка ${REPO_BRANCH}` },
+    { label: "DrugsEngine (.NET)", url: REPO, note: `код ниже — коммит ${REPO_COMMIT.slice(0, 7)} в main` },
     { label: "DrugsEnginePythonService", url: PY_REPO, note: "векторизация и поиск" },
     { label: "DrugsEngine.Web", url: "https://github.com/Asm-o-Dan/DrugsEngine.Web", note: "Next.js-клиент" }
   ],
   numbers: [
-    { value: "3", label: "слоя: Domain, Application, Infrastructure (API + DAL)" },
-    { value: "42", label: "unit-теста: доменные сущности, value objects, KafkaProducer" },
+    { value: "134", label: "теста: 49 доменных и 85 интеграционных тестов API на настоящем PostgreSQL" },
+    { value: "2", label: "аптечные сети в фоновом парсинге: «Доктор» и «Столетник»" },
     { value: "20", label: "исправлений после код-ревью, каждое отдельным коммитом" },
-    { value: "3", label: "сервиса в Compose: Postgres, миграции, API" }
+    { value: "3", label: "истории базы, на которых проверены миграции: чистая, после main, после ветки каталога" }
   ],
   // Поток данных: узлы схемы
   flow: [
-    { id: "parsers", label: "Парсеры аптек", sub: "VivaFarm, Doctor", lang: "C#" },
+    { id: "parsers", label: "Парсеры аптек", sub: "Доктор, Столетник", lang: "C#" },
     { id: "app", label: "MediatR-команды", sub: "CreateOrUpdate…", lang: "C#" },
     { id: "pg", label: "PostgreSQL", sub: "EF Core, UoW", lang: "DB" },
-    { id: "kafka", label: "Kafka topic", sub: "drugs", lang: "MQ" },
+    { id: "kafka", label: "Kafka topic", sub: "drugs, outbox", lang: "MQ" },
     { id: "py", label: "Python consumer", sub: "LaBSE эмбеддинги", lang: "Py" },
     { id: "qdrant", label: "Qdrant", sub: "cosine search", lang: "DB" }
   ],
@@ -85,7 +87,8 @@ const drugsEngineLab = {
       rule: "Без EF Core и ASP.NET: только FluentValidation, ISO3166",
       desc:
         "Сущности проверяют себя сами: валидатор запускается в конструкторе и в каждом методе, меняющем " +
-        "состояние, поэтому невалидный DrugItem нельзя создать. Изменение цены и остатка порождает доменное событие. " +
+        "состояние, поэтому невалидную цену нельзя создать. Дата цены берётся от источника, а если он её не сообщает, " +
+        "меняется только при изменении цены; доменное событие тоже порождается только при реальном изменении. " +
         "Равенство value objects считается через GetEqualityComponents без рефлексии.",
       points: [
         "BaseEntity<T>: Id, валидация, список доменных событий",
@@ -95,27 +98,19 @@ const drugsEngineLab = {
       file: "Domain/Entities/DrugItem.cs",
       url: `${REPO_BLOB}/Domain/Entities/DrugItem.cs`,
       lang: "C#",
-      code: `public class DrugItem : BaseEntity<DrugItem>
+      code: `public void UpdateDrugCountAndCost(double count, decimal cost, DateTime? priceUpdatedAt = null,
+    StockLevel? stockLevel = null)
 {
-    public DrugItem(Guid drugId, Guid drugStoreId, double count, decimal cost,
-                    Drug? drug = null, DrugStore? drugStore = null)
-    {
-        DrugId = drug != null && drug.Id != Guid.Empty ? drug.Id : drugId;
-        DrugStoreId = drugStore != null && drugStore.Id != Guid.Empty ? drugStore.Id : drugStoreId;
-        Count = count;
-        Cost = cost;
-        Drug = drug;
-        DrugStore = drugStore;
-        ValidateEntity(new DrugItemValidator());
-    }
-
-    public void UpdateDrugCountAndCost(double count, decimal cost)
-    {
-        Count = count;
-        Cost = cost;
-        ValidateEntity(new DrugItemValidator());
+    StockLevel = stockLevel;
+    var changed = Count != count || Cost != cost;
+    Count = count;
+    Cost = cost;
+    SeenAt = DateTime.UtcNow;
+    if (priceUpdatedAt is not null) UpdatedAt = priceUpdatedAt.Value;
+    else if (changed) UpdatedAt = SeenAt;
+    ValidateEntity(new DrugItemValidator());
+    if (changed)
         AddDomainEvent(new DrugItemUpdatedEvent());
-    }
 }`
     },
     {
@@ -125,45 +120,44 @@ const drugsEngineLab = {
       rule: "Проектная ссылка только на Domain",
       desc:
         "Сценарии оформлены как команды и запросы MediatR, доступ к данным идёт через интерфейсы с раздельным " +
-        "чтением и записью (IReadRepository / IWriteRepository) и IUnitOfWork. Upsert позиции сначала " +
-        "получает реальные Id препарата и аптеки, затем обновляет или создаёт запись одним SaveChanges.",
+        "чтением и записью (IReadRepository / IWriteRepository) и IUnitOfWork. Upsert цены сначала " +
+        "получает реальные Id препарата и аптеки, затем обновляет или создаёт запись одним SaveChanges. " +
+        "Парсер отправляет каждую строку в своей DI-области, поэтому ошибка одной строки не портит остальные.",
       points: [
         "Раздельные интерфейсы чтения и записи для каждого агрегата",
         "Один SaveChangesAsync на сценарий — без частичной записи",
-        "OData-запросы вынесены в API (коммит 9928b2e); остатки EF Core и OData в IUnitOfWork и CreateDrugCommandHandler — следующий шаг"
+        "OData-запросы вынесены в API (коммит 9928b2e); ссылки Application на EF Core и OData — следующий шаг"
       ],
       file: "Application/UseCases/Commands/DrugItemCommands/CreateOrUpdateDrugItemCommandHandler.cs",
       url: `${REPO_BLOB}/Application/UseCases/Commands/DrugItemCommands/CreateOrUpdateDrugItemCommandHandler.cs`,
       lang: "C#",
-      code: `public async Task<Unit> Handle(CreateOrUpdateDrugItemCommand request, CancellationToken ct)
+      code: `public async Task<Unit> Handle(CreateOrUpdateDrugItemCommand request, CancellationToken cancellationToken)
 {
-    var drugItem = request.DrugItem;
+    var parsed = request.DrugItem;
+    // Навигационное свойство важнее ключа: парсер создаёт сущности в памяти с новыми Guid, которых нет в БД.
+    var drugId = parsed.Drug != null
+        ? await mediator.Send(new CreateOrGetDrugCommand(parsed.Drug), cancellationToken)
+        : parsed.DrugId;
+    var drugStoreId = parsed.DrugStore != null
+        ? await mediator.Send(new CreateOrGetDrugStoreCommand(parsed.DrugStore), cancellationToken)
+        : parsed.DrugStoreId;
 
-    // Парсер создаёт Drug в памяти с новым Guid, которого нет в БД:
-    // CreateOrGet находит существующую запись или создаёт её и возвращает настоящий Id.
-    var drugId = drugItem.Drug != null
-        ? await _mediator.Send(new CreateOrGetDrugCommand(drugItem.Drug), ct)
-        : drugItem.DrugId;
-    var drugStoreId = drugItem.DrugStore != null
-        ? await _mediator.Send(new CreateOrGetDrugStoreCommand(drugItem.DrugStore), ct)
-        : drugItem.DrugStoreId;
-
-    var existing = await _drugItemReadRepository.GetByDrugAndPharmacyAsync(drugId, drugStoreId, ct);
+    var existing = await drugItemReadRepository.GetByDrugAndPharmacyAsync(drugId, drugStoreId, cancellationToken);
     if (existing != null)
     {
-        existing.UpdateDrugCountAndCost(drugItem.Count, drugItem.Cost);
-        await _drugItemWriteRepository.UpdateAsync(existing, ct);
+        existing.UpdateDrugCountAndCost(parsed.Count, parsed.Cost, parsed.ReportedPriceUpdatedAt, parsed.StockLevel);
+        await drugItemWriteRepository.UpdateAsync(existing, cancellationToken);
     }
     else
     {
-        drugItem.DrugId = drugId;
-        drugItem.DrugStoreId = drugStoreId;
-        await _drugItemWriteRepository.AddAsync(drugItem, ct);
+        parsed.DrugId = drugId;
+        parsed.DrugStoreId = drugStoreId;
+        await drugItemWriteRepository.AddAsync(parsed, cancellationToken);
     }
 
-    await _unitOfWork.SaveChangesAsync(ct);
+    await unitOfWork.SaveChangesAsync(cancellationToken);
     return Unit.Value;
-}   // сокращено: логирование и проверка пустых Id`
+}   // сокращено: проверка пустых Id, обнуление навигационных свойств`
     },
     {
       id: "infrastructure",
@@ -173,10 +167,10 @@ const drugsEngineLab = {
       desc:
         "DbContext с Fluent-конфигурациями на каждую сущность. Ограничения целостности заданы в базе, " +
         "а не только в коде: уникальный составной индекс не даст завести дубль «препарат + аптека» даже при гонке " +
-        "двух парсеров. REST API с OData-фильтрацией для каталога препаратов.",
+        "двух парсеров. Поиск по названию терпит опечатки за счёт триграммного индекса pg_trgm.",
       points: [
-        "Уникальный индекс (DrugId, DrugStoreId) и индекс по Drug.Name",
-        "DeleteBehavior.Restrict для справочника стран",
+        "Уникальные индексы (DrugId, DrugStoreId) и (Name, Manufacturer), GIN-индекс pg_trgm по Drug.Name",
+        "Страна у препарата необязательна: при удалении страны ссылка обнуляется (SET NULL), каталог не удаляется",
         "Email маппится через ValueConverter, у UserProfile.ExternalId уникальный индекс"
       ],
       file: "Infrastructure/Dal/Configurations/DrugItemConfiguration.cs",
@@ -189,9 +183,11 @@ const drugsEngineLab = {
         builder.ToTable(nameof(DrugItem));
         builder.HasKey(d => d.Id);
 
-        // Одна позиция на пару «препарат + аптека» — гарантирует база, а не код
-        builder.HasIndex(di => new { di.DrugId, di.DrugStoreId })
-            .IsUnique();
+        builder.Property(d => d.UpdatedAt).HasDefaultValueSql("now()");
+        builder.Property(d => d.SeenAt).HasDefaultValueSql("now()");
+
+        // Одна цена препарата в одной аптеке — гарантирует база, а не код.
+        builder.HasIndex(d => new { d.DrugId, d.DrugStoreId }).IsUnique();
 
         builder.HasOne(d => d.Drug)
             .WithMany(d => d.DrugItems)
@@ -201,46 +197,54 @@ const drugsEngineLab = {
             .WithMany(d => d.DrugItems)
             .HasForeignKey(d => d.DrugStoreId);
     }
-}`
+}   // сокращено: настройки Cost, Count и игнорируемых свойств`
     },
     {
       id: "kafka",
       flowIds: ["kafka"],
       name: "Интеграция · Kafka",
-      rule: "Confluent.Kafka + OpenTelemetry",
+      rule: "Confluent.Kafka + OpenTelemetry, transactional outbox",
       desc:
-        "После сохранения препарат публикуется в топик. Продюсер не блокирует поток: результат доставки " +
-        "приходит в delivery report и попадает в метрики. W3C traceparent кладётся в заголовки сообщения, " +
-        "поэтому трейс продолжается в Python-сервисе. Продюсер покрыт 22 тестами.",
+        "Препарат не отправляется в Kafka внутри транзакции: фоновый DrugPublishWorker забирает новые и изменённые " +
+        "препараты (PublishedAt = null) пачкой и отмечает опубликованными только те, доставку которых подтвердил брокер " +
+        "(Acks.All). Если Kafka недоступна, ничего не теряется. W3C traceparent кладётся в заголовки сообщения, " +
+        "поэтому трейс продолжается в Python-сервисе. Продюсер покрыт 16 тестами.",
       points: [
-        "Топик и брокер берутся из конфигурации с запасными ключами окружения",
+        "Ключ сообщения — Id препарата; формат согласован с Python-сервисом",
         "Счётчики отправленных сообщений и ошибок в OpenTelemetry Metrics",
-        "Безопасный Dispose через Interlocked"
+        "Ошибка одного сообщения не останавливает пачку; безопасный Dispose через Interlocked"
       ],
       file: "Infrastructure/Kafka/KafkaProducer.cs",
       url: `${REPO_BLOB}/Infrastructure/Kafka/KafkaProducer.cs`,
       lang: "C#",
-      code: `using var activity = DrugsEngineTelemetry.KafkaActivitySource
-    .StartActivity("Kafka.ProduceDrug", ActivityKind.Producer);
-activity?.SetTag("messaging.destination.name", _topic);
+      code: `using var activity = DrugsEngineTelemetry.KafkaActivitySource.StartActivity("Kafka.PublishDrugs", ActivityKind.Producer);
+var delivered = new ConcurrentBag<Guid>();
 
-var headers = new Headers();
-if (activity?.Id != null)
-    headers.Add("traceparent", Encoding.UTF8.GetBytes(activity.Id));
-
-var message = new Message<Null, string>
+foreach (var drug in drugs)
 {
-    Value = JsonSerializer.Serialize(drug, JsonOptions),
-    Headers = headers
-};
+    var id = drug.Id;
+    var message = new Message<string, string>
+    {
+        Key = id.ToString(),
+        Value = JsonSerializer.Serialize(new DrugMessage(
+            drug.Id, drug.Name, drug.Manufacturer, drug.CountryCodeId, drug.Form, drug.ActiveIngredient)),
+        Headers = TraceHeaders(activity),   // traceparent / tracestate
+    };
 
-_producer.Produce(_topic, message, report =>
-{
-    if (report.Error.IsError)
-        DrugsEngineTelemetry.KafkaProduceErrorsCounter.Add(1);
-    else
-        DrugsEngineTelemetry.KafkaProducedCounter.Add(1);
-});   // сокращено: логирование и обработка исключений`
+    producer.Produce(Topic, message, report =>
+    {
+        if (report.Error.IsError)
+            DrugsEngineTelemetry.KafkaProduceErrorsCounter.Add(1);
+        else
+        {
+            DrugsEngineTelemetry.KafkaProducedCounter.Add(1);
+            delivered.Add(id);
+        }
+    });
+}
+
+await Task.Run(() => producer.Flush(TimeSpan.FromSeconds(20)), ct);
+return delivered.Distinct().ToList();   // сокращено: логирование, обработка исключений`
     },
     {
       id: "vector",
@@ -285,39 +289,36 @@ def search_vector(self, vector, collection_name="drug_collection",
       id: "ops",
       flowIds: ["pg"],
       name: "Запуск · Docker Compose",
-      rule: "Postgres → миграции → API",
+      rule: "Postgres → API (миграции при старте)",
       desc:
-        "Порядок запуска задан явно: API стартует только после того, как база прошла healthcheck, " +
-        "а отдельный контейнер применил миграции и завершился успешно. У API три эндпоинта здоровья " +
-        "(/health, /health/live, /health/ready), каждый запрос получает Correlation ID.",
+        "API стартует только после того, как база прошла healthcheck, и сам применяет миграции. " +
+        "Миграции проверены на трёх историях базы — все приходят к одинаковой схеме. У API три эндпоинта здоровья " +
+        "(/health — БД, /health/live, /health/ready — БД и Kafka), метрики Prometheus на /metrics, " +
+        "каждый запрос получает Correlation ID.",
       points: [
-        "Отдельный Dockerfile.migrations для dotnet ef database update",
-        "Общая сеть shared_services_default с Python-сервисом и Qdrant",
-        "Serilog с обогащением: машина, окружение, поток"
+        "Настройки через переменные окружения (Секция__Ключ), OTLP-экспорт трейсов включается адресом коллектора",
+        "Общая сеть shared_services_default с Kafka, Python-сервисом и Qdrant",
+        "Serilog с обогащением: машина, окружение, поток, correlation id"
       ],
       file: "docker-compose.yml",
       url: `${REPO_BLOB}/docker-compose.yml`,
       lang: "YAML",
       code: `services:
   db:
-    image: postgres:latest
+    image: postgres:16
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
 
-  migrations:
-    build: { context: ., dockerfile: ./Infrastructure/Dockerfile.migrations }
-    command: ["database", "update"]
-    depends_on:
-      db: { condition: service_healthy }
-
   app:
     build: { context: ., dockerfile: ./Infrastructure/Dockerfile }
-    environment:
-      - Kafka__BootstrapServers=\${KAFKA_BROKER:-kafka:9092}
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/Drug || exit 1"]
     depends_on:
-      migrations: { condition: service_completed_successfully }`
+      db: { condition: service_healthy }
+    environment:
+      ConnectionStrings__Default: Host=db;Database=drugsengine;Username=postgres;Password=\${POSTGRES_PASSWORD:-postgres}
+      Kafka__BootstrapServers: \${KAFKA_BROKER:-kafka:9092}
+      SemanticSearch__BaseUrl: http://embedding_service:8000/
+      OpenTelemetry__OtlpEndpoint: \${OTLP_ENDPOINT:-}
+    networks: [default, shared_services_default]   # сокращено`
     }
   ],
   // Журнал ревью: реальные коммиты из ветки рефакторинга
@@ -333,10 +334,9 @@ def search_vector(self, vector, collection_name="drug_collection",
   ],
   next: [
     "CI в GitHub Actions: сборка и тесты на каждый push",
-    "Интеграционные тесты репозиториев на Testcontainers + PostgreSQL",
-    "Парсинг по расписанию (сейчас запускается один раз при старте API)",
+    "Testcontainers вместо внешнего PostgreSQL в интеграционных тестах",
     "Убрать из Application ссылки на EF Core и OData",
-    "Слить ветку рефакторинга в main"
+    "Обновить OpenTelemetry до версии без известных уязвимостей"
   ]
 };
 
@@ -347,10 +347,11 @@ const projectsData = [
   {
     id: "drugs-engine",
     title: "DrugsEngine",
-    subtitle: "Агрегатор аптечных цен с семантическим поиском аналогов",
+    subtitle: "Каталог лекарств и цен в аптеках с поиском аналогов",
     description:
-      "Сбор каталогов аптек, нормализация в PostgreSQL, публикация в Kafka и поиск аналогов по эмбеддингам в Qdrant.",
-    stack: ["C#", ".NET 8", "ASP.NET Core", "EF Core", "PostgreSQL", "MediatR", "Kafka", "Docker", "Python", "Qdrant"],
+      "Фоновый сбор цен с сайтов двух аптечных сетей, один товар из разных сетей — одна карточка, API поиска " +
+      "с опечатками (pg_trgm), outbox в Kafka и поиск аналогов по эмбеддингам в Qdrant. 134 теста.",
+    stack: ["C#", ".NET 8", "ASP.NET Core", "EF Core", "PostgreSQL", "MediatR", "Kafka", "OpenTelemetry", "Docker", "Python", "Qdrant"],
     githubUrl: REPO,
     lab: true
   },
@@ -359,8 +360,10 @@ const projectsData = [
     title: "Lirix",
     subtitle: "Android-компаньон: тексты и аккорды поверх музыкального плеера",
     description:
-      "Перехватывает медиа-события через NotificationListenerService, кеширует данные в локальной БД и показывает оверлей поверх других окон.",
-    stack: ["Kotlin", "Android SDK", "Coroutines"],
+      "Open-source приложение: синхронный текст и аккорды с автопрокруткой для трека из любого плеера. " +
+      "Перехватывает медиа-события через NotificationListenerService, хранит данные в Room и показывает оверлей " +
+      "поверх других окон. 13 версий, CI, подписанный каталог правил разбора сайтов (ECDSA).",
+    stack: ["Kotlin", "Jetpack Compose", "Room", "Coroutines"],
     githubUrl: "https://github.com/Asm-o-Dan/lirix"
   },
   {
@@ -398,27 +401,27 @@ const skillsData = [
 // =========================================================================
 const timelineData = [
   {
-    period: "2024",
-    role: "Стажёр C# .NET Backend Developer",
+    period: "сент. 2023 — дек. 2024",
+    role: "Практикум и стажировка C# .NET",
     company: "DEX Technology",
     type: "Стажировка",
     highlights: [
-      "Командная разработка серверных модулей на C# по Scrum.",
-      "GitLab и GitFlow, модульные тесты, регулярное код-ревью."
+      "Практикум (сент. 2023 — июнь 2024): учебный Telegram-бот на ASP.NET Core, EF Core, PostgreSQL и Quartz.NET.",
+      "Стажировка (сент. — дек. 2024): первая версия DrugsEngine — CQRS (MediatR), FluentValidation, EF Core, тесты xUnit."
     ]
   },
   {
-    period: "2023 — сейчас",
+    period: "апр. 2025 — сейчас",
     role: "Преподаватель программирования и робототехники",
     company: "ITSkills Academy",
     type: "Работа",
     highlights: [
-      "Учу школьников и студентов алгоритмам, ООП и логике приложений.",
+      "Веду курсы программирования для детей 5–16 лет: Python, Scratch, веб-разработка, LEGO-робототехника.",
       "Сделал ITSkills English Hub для изучения IT-лексики на занятиях."
     ]
   },
   {
-    period: "2023 — 2027",
+    period: "2024 — 2028",
     role: "«Программная инженерия», бакалавриат, 3 курс",
     company: "ПГУ им. Т.Г. Шевченко",
     type: "Образование",
